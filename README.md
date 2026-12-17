@@ -14,4 +14,4 @@ In Home Assistant go to **Settings > Add-ons > Add-on Store > ⋮ > Repositories
 
 ## Important
 
-The Ocado add-on wraps [open-supermarkets](https://github.com/abracadabra50/uk-grocery-cli), an unofficial tool built on Ocado's internal website API. Ocado's terms forbid automated access, so use it at your own risk. It works by reusing cookies from a login you did yourself in a normal browser. It does not solve captchas or get around bot checks. When the session expires it stops and you log in again.
+The Ocado add-on wraps [open-supermarkets](https://github.com/abracadabra50/uk-grocery-cli), an unofficial tool built on Ocado's internal website API. Ocado's terms forbid automated access, so use it at your own risk. It logs in with your own email, password and emailed code, using Ocado's normal login page. It does not solve captchas or get around bot checks. If Ocado shows one, it stops and asks you to log in yourself.

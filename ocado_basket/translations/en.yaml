@@ -1,0 +1,19 @@
+configuration:
+  api_token:
+    name: API token
+    description: A long random string. Home Assistant sends it with every basket request.
+  ocado_email:
+    name: Ocado email
+    description: The email address you log in to Ocado with. Leave empty to turn automatic login off.
+  ocado_password:
+    name: Ocado password
+    description: Your Ocado password. It stays on this Home Assistant machine.
+  notify_service:
+    name: Notify service
+    description: Your phone's notify service, for example mobile_app_my_phone. Used for login codes and "needs you" alerts. Leave empty for Home Assistant notifications only.
+  checks_per_week:
+    name: Session checks per week
+    description: How often to check that the Ocado login still works when you're not using it. 0 turns the checks off.
+  cookies_file:
+    name: Cookie import file
+    description: Name of a cookie export to import on start (manual login fallback).
