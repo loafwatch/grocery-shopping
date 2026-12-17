@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ocado Basket</title>
+<style>
+  :root { color-scheme: light dark; --accent: #4a7c2a; --muted: #6b6b6b; --line: #d8d8d8; }
+  @media (prefers-color-scheme: dark) { :root { --muted: #a0a0a0; --line: #3a3a3a; } }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; max-width: 640px; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  h2 { font-size: 17px; margin: 28px 0 8px; }
+  .state { font-size: 20px; font-weight: 600; }
+  .msg { color: var(--muted); margin: 4px 0 16px; }
+  button { font: inherit; padding: 10px 18px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: transparent; color: inherit; border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  input { font: inherit; font-size: 22px; letter-spacing: 4px; width: 9ch; padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #codebox { display: none; margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+  dt { color: var(--muted); }
+  #note { margin-top: 10px; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>Ocado Basket</h1>
+
+<div class="state" id="state">Loading…</div>
+<div class="msg" id="message"></div>
+
+<div class="row">
+  <button id="login">Log in to Ocado now</button>
+  <button id="check" class="secondary">Check session</button>
+</div>
+
+<div id="codebox">
+  <div>Ocado has emailed a login code. If it isn't picked up automatically, type it here.</div>
+  <div class="row" style="margin-top:10px">
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
+    <button id="sendcode">Send code</button>
+  </div>
+</div>
+<div id="note"></div>
+
+<h2>Changes waiting to be sent</h2>
+<div id="queue">None</div>
+
+<h2>Session</h2>
+<dl id="details"></dl>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const when = (s) => s ? new Date(s).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function refresh() {
+    const s = await fetch('api/status').then((r) => r.json()).catch(() => null);
+    if (!s) return;
+    $('state').textContent = s.label;
+    $('message').textContent = s.message || '';
+    const busy = s.state === 'logging_in' || s.state === 'waiting_for_code';
+    $('login').disabled = busy || !s.credentials_set;
+    $('codebox').style.display = s.state === 'waiting_for_code' ? 'block' : 'none';
+    if (!s.credentials_set) $('note').textContent = 'Add your Ocado email and password on the add-on Configuration tab to turn on automatic login.';
+    const q = s.queued_changes || [];
+    $('queue').innerHTML = q.length ? '<table>' + q.map((i) =>
+      `<tr><td>${esc(i.op === 'add' ? 'Add ' + i.qty : i.op === 'update' ? 'Set to ' + i.qty : 'Remove')}</td><td>${esc(i.name || i.productId)}</td><td>${esc(when(i.at))}</td></tr>`
+    ).join('') + '</table>' : 'None';
+    const d = [
+      ['Last login', when(s.last_login)],
+      ['Last check', when(s.last_check)],
+      ['Last session lasted', s.last_session_hours != null ? s.last_session_hours + ' hours' : '—'],
+      ['Cookies expire', s.session.cookies_expire_first ? when(s.session.cookies_expire_first) + ' to ' + when(s.session.cookies_expire_last) : '—'],
+      ['Scheduled checks', s.checks_per_week ? s.checks_per_week + ' a week' : 'off'],
+      ['Automatic login paused until', when(s.auto_login_paused_until)],
+    ];
+    $('details').innerHTML = d.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  }
+
+  $('login').onclick = async () => { $('note').textContent = ''; await fetch('api/login', { method: 'POST' }); refresh(); };
+  $('check').onclick = async () => { $('check').disabled = true; await fetch('api/check', { method: 'POST' }); $('check').disabled = false; refresh(); };
+  $('sendcode').onclick = async () => {
+    const r = await fetch('api/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('code').value }) });
+    const j = await r.json().catch(() => ({}));
+    $('note').textContent = r.ok ? (j.ok ? 'Code sent.' : 'No login is waiting for a code.') : (j.error || 'That code was not accepted.');
+    $('code').value = '';
+    refresh();
+  };
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>

@@ -15,21 +15,12 @@ fi
 # The Ocado session (cookies) lives in /data/.ocado/session.json, which survives restarts.
 export HOME=/data
 
-# If a fresh cookie export has been dropped in the add-on config folder, import it, then delete
-# the export so the cookies don't sit in a folder that Samba / File editor can see.
+# Manual fallback: if a fresh cookie export has been dropped in the add-on config folder,
+# import it, then delete the export so the cookies don't sit in a folder Samba can see.
 if [ -f "/config/$COOKIES_FILE" ]; then
   echo "[ocado_basket] Importing Ocado session from /config/$COOKIES_FILE"
   node /app/dist/cli.js --provider ocado import-session --file "/config/$COOKIES_FILE"
   rm -f "/config/$COOKIES_FILE"
 fi
 
-if [ ! -f /data/.ocado/session.json ]; then
-  echo "[ocado_basket] No Ocado session yet. Calls will fail until you import cookies (see the Documentation tab)." >&2
-fi
-
-export SUPERMARKET_PROVIDER=ocado
-export SUPERMARKET_API_HOST=0.0.0.0
-export SUPERMARKET_API_PORT=7876
-export SUPERMARKET_API_TOKEN="$API_TOKEN"
-
-exec node /app/dist/http-server.js
+exec node /addon/server.mjs

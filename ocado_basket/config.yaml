@@ -1,7 +1,7 @@
 name: Ocado Basket
-version: "0.1.0"
+version: "0.2.0"
 slug: ocado_basket
-description: Search Ocado and fill your Ocado basket from Home Assistant (wraps open-supermarkets). No slot booking or checkout.
+description: Search Ocado and fill your Ocado basket from Home Assistant (wraps open-supermarkets). Logs itself back in. No slot booking or checkout.
 url: https://github.com/loafwatch/grocery-shopping
 arch:
   - amd64
@@ -9,6 +9,11 @@ arch:
 startup: application
 boot: auto
 init: false
+homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:cart
+panel_title: Ocado
 map:
   - addon_config:rw
 ports:
@@ -17,7 +22,15 @@ ports_description:
   7876/tcp: Basket API (leave unset; Home Assistant reaches it internally)
 options:
   api_token: ""
+  ocado_email: ""
+  ocado_password: ""
+  notify_service: ""
+  checks_per_week: 2
   cookies_file: ocado-cookies.json
 schema:
   api_token: password
+  ocado_email: str
+  ocado_password: password
+  notify_service: str
+  checks_per_week: int(0,14)
   cookies_file: str
