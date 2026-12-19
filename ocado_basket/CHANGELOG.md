@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Fix: Google's invisible reCAPTCHA badge on Ocado's login page was mistaken for a bot check, so logins stopped before they started. Only a visible puzzle now counts.
+- Follow Ocado's new login page (sso.ocado.com).
+- When a login stops, the sidebar page shows why and a picture of what Ocado showed.
+- Before a basket call, confirm the login if it hasn't been confirmed in the last 6 hours. Logged out, Ocado quietly gives you a guest trolley, so changes could otherwise land there.
+
 ## 0.2.0
 
 - Logs itself back in to Ocado when the session expires, with the emailed code read through Home Assistant's IMAP integration or typed into a phone notification. Stops and notifies you on a captcha or bot check.

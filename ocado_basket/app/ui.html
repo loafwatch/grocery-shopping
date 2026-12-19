@@ -45,6 +45,12 @@
 </div>
 <div id="note"></div>
 
+<div id="failure" style="display:none">
+  <h2>Last login problem</h2>
+  <div id="failtext"></div>
+  <img id="failshot" alt="What Ocado showed" style="max-width:100%;border:1px solid var(--line);border-radius:8px;margin-top:8px;display:none">
+</div>
+
 <h2>Changes waiting to be sent</h2>
 <div id="queue">None</div>
 
@@ -65,6 +71,14 @@
     $('login').disabled = busy || !s.credentials_set;
     $('codebox').style.display = s.state === 'waiting_for_code' ? 'block' : 'none';
     if (!s.credentials_set) $('note').textContent = 'Add your Ocado email and password on the add-on Configuration tab to turn on automatic login.';
+    const f = s.last_failure;
+    $('failure').style.display = f ? 'block' : 'none';
+    if (f) {
+      $('failtext').textContent = when(f.at) + ': ' + f.detail;
+      const img = $('failshot');
+      if (s.failure_screenshot) { if (img.dataset.at !== f.at) { img.src = 'api/screenshot?at=' + encodeURIComponent(f.at); img.dataset.at = f.at; } img.style.display = 'block'; }
+      else img.style.display = 'none';
+    }
     const q = s.queued_changes || [];
     $('queue').innerHTML = q.length ? '<table>' + q.map((i) =>
       `<tr><td>${esc(i.op === 'add' ? 'Add ' + i.qty : i.op === 'update' ? 'Set to ' + i.qty : 'Remove')}</td><td>${esc(i.name || i.productId)}</td><td>${esc(when(i.at))}</td></tr>`
