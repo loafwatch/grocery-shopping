@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- The sidebar page shows the login steps as they happen, a countdown for entering the code, whether it's watching your email for the code, and a "What's happened" list (including emails that arrived and why they were skipped).
+- Reads codes written as spaced digits ("4 8 2 9 1 3").
+
 ## 0.2.1
 
 - Fix: Google's invisible reCAPTCHA badge on Ocado's login page was mistaken for a bot check, so logins stopped before they started. Only a visible puzzle now counts.

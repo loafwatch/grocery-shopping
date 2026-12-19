@@ -104,6 +104,7 @@ async function errorText(page) {
 export async function loginToOcado(opts) {
   const { email, password, waitForCode, onWaitingForCode = () => {}, onCodeRejected = () => {} } = opts;
   const log = opts.log || ((...a) => console.log('[ocado_basket]', ...a));
+  const step = opts.onStep || (() => {});
   const codeTimeoutMs = opts.codeTimeoutMs ?? 10 * 60 * 1000;
 
   const browser = await chromium.launch({ headless: true });
@@ -113,6 +114,7 @@ export async function loginToOcado(opts) {
     page = await context.newPage();
 
     log('Opening the Ocado login page');
+    step('open');
     const response = await page.goto(`${BASE_URL}/login`, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await sleep(2500);
     let why = await isChallenged(page, response);
@@ -130,6 +132,7 @@ export async function loginToOcado(opts) {
       if (why) throw new LoginError('bot_check', `Ocado showed a bot check on the login page (${why}).`);
       throw new LoginError('page_changed', "Couldn't find the email box on Ocado's login page. The page may have changed.");
     }
+    step('credentials');
     await shown(page, EMAIL).fill(email);
     if (!(await visible(page, PASSWORD))) {
       // Some versions ask for the email first, then the password.
@@ -166,6 +169,7 @@ export async function loginToOcado(opts) {
       for (let attempt = 1; attempt <= 3 && !done; attempt++) {
         const code = await waitForCode(deadline);
         if (!code) throw new LoginError('no_code', 'No login code arrived within 10 minutes.');
+        step('checking_code');
         await shown(page, OTP).fill(code);
         await sleep(400);
         await press(page, OTP_SUBMIT);
@@ -181,6 +185,7 @@ export async function loginToOcado(opts) {
       if (!done) throw new LoginError('failed', "Ocado didn't accept the login codes.");
     }
 
+    step('saving');
     await sleep(3000);
     const host = new URL(BASE_URL).hostname;
     const cookies = (await context.cookies()).filter((c) => {

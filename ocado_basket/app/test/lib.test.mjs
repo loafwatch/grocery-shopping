@@ -142,3 +142,7 @@ test('project shows the basket as it will be after the queue', () => {
   const out = ChangeQueue.project(new Map([['a', 1], ['c', 4]]), items);
   assert.deepEqual(Object.fromEntries(out), { a: 3, c: 0, b: 5 });
 });
+
+test('extractCode reads spaced digits', () => {
+  assert.equal(extractCode({ text: '<p>Your code</p><td>4</td><td>8</td><td>2</td><td>9</td><td>1</td><td>3</td>' }), '482913');
+});

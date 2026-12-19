@@ -29,6 +29,11 @@ export function extractCode({ subject = '', text = '' } = {}) {
     const m = CODE_NEAR_WORD.exec(part);
     if (m) return m[1];
   }
+  // Some emails show the code as spaced digits ("4 8 2 9 1 3"), one per box.
+  for (const part of parts) {
+    const m = /(?:code|passcode|verification|verify|one[- ]time)[^0-9]{0,60}((?:\d[ \t]+){5}\d)(?![\d])/i.exec(part);
+    if (m) return m[1].replace(/\s+/g, '');
+  }
   const found = new Set();
   for (const part of parts) {
     for (const m of part.matchAll(ANY_CODE)) found.add(m[1]);
