@@ -40,12 +40,14 @@ That's all. The add-on listens for new emails while a login is waiting and picks
 
 ## How the automatic login works
 
-- The add-on only talks to Ocado when you use it, before sending queued changes, and on the scheduled checks. There is no frequent polling.
+- The add-on only talks to Ocado when you use it, before sending queued changes, and on the scheduled checks. There is no frequent polling. Before a basket call it confirms the login if that hasn't been done in the last 6 hours, because a logged-out session quietly gets a guest trolley.
 - When it finds the session has gone, it opens Ocado's login page in a hidden browser and enters your email and password.
 - Ocado emails a code. The add-on takes the first one it gets from: the email (if IMAP is set up), a reply to the phone notification, or the **Ocado** page in the sidebar.
 - It saves the new session and sends any basket changes that were waiting.
 
 **It stops and asks you** if Ocado shows a captcha or bot check, if the password is wrong, if no code arrives within 10 minutes, or if Ocado's login page has changed. You get a "Ocado needs you to log in" notification, and automatic logins pause for 24 hours. The add-on never solves captchas or disguises itself.
+
+The sidebar page then shows the reason and a picture of the page Ocado showed. Ocado's login page always carries Google's invisible reCAPTCHA; that on its own doesn't stop the add-on, only a puzzle you'd have to solve does.
 
 To log in by hand, open **Ocado** in the sidebar and press **Log in to Ocado now**. If that also hits a bot check, use the cookie import below.
 

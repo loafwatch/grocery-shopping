@@ -34,7 +34,12 @@ const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const QUEUE_FILE = path.join(DATA_DIR, 'queue.json');
 const API_PORT = Number(process.env.API_PORT || 7876);
 const UI_PORT = Number(process.env.UI_PORT || 8099);
+const SCREENSHOT_FILE = path.join(DATA_DIR, 'last-login-failure.png');
 const SENSOR = 'sensor.ocado_basket_login';
+// A guest trolley works without a login, so a basket call can't tell that the
+// session has gone. Before a basket call, confirm the login if it hasn't been
+// confirmed for this long.
+const CONFIRM_EVERY = 6 * 3600 * 1000;
 const DAY = 24 * 3600 * 1000;
 
 const log = (...a) => console.log('[ocado_basket]', ...a);
@@ -167,6 +172,8 @@ function status() {
     auto_login_paused_until: saved.autoBlockedUntil && saved.autoBlockedUntil > Date.now()
       ? new Date(saved.autoBlockedUntil).toISOString() : null,
     checks_per_week: CHECKS_PER_WEEK,
+    last_failure: saved.lastFailure || null,
+    failure_screenshot: fs.existsSync(SCREENSHOT_FILE),
     session: sessionInfo(),
   };
 }
@@ -253,6 +260,7 @@ function startLogin(trigger) {
       const cookies = await loginToOcado({
         email: EMAIL,
         password: PASSWORD,
+        screenshotPath: SCREENSHOT_FILE,
         waitForCode,
         onWaitingForCode: () => {
           setLoginState('waiting_for_code', 'Ocado emailed a login code');
@@ -276,7 +284,10 @@ function startLogin(trigger) {
       OcadoProvider.saveSession(cookies);
       loadProvider();
       saved.lastLoginAt = new Date().toISOString();
+      saved.lastOkAt = Date.now();
       saved.autoBlockedUntil = 0;
+      saved.lastFailure = null;
+      fs.rmSync(SCREENSHOT_FILE, { force: true });
       persist();
       setLoginState('logged_in', 'Logged in automatically');
       const range = expiryRange(cookies);
@@ -321,7 +332,10 @@ async function checkSession() {
   saved.lastCheckAt = new Date().toISOString();
   persist();
   try {
+    // Logged out, Ocado redirects this page to its login page.
     await provider.getFavourites({ limit: 1 });
+    saved.lastOkAt = Date.now();
+    persist();
     return true;
   } catch (err) {
     if (isAuthError(err)) return false;
@@ -394,6 +408,12 @@ function needId(url) {
   return id;
 }
 
+/** Confirm the login before a basket call if it hasn't been confirmed lately. */
+async function confirmLogin() {
+  if (Date.now() - (saved.lastOkAt || 0) < CONFIRM_EVERY) return;
+  if (!(await checkSession())) throw sessionError('Ocado session expired (login check failed)');
+}
+
 /** Run an Ocado read; on a lost session start a login and answer 503. */
 async function liveRead(fn) {
   if (state !== 'logged_in' || !readSession()) {
@@ -445,6 +465,7 @@ async function basketChange(op, productId, qty) {
     return r;
   }
   try {
+    await confirmLogin();
     if (op === 'add') await provider.addToBasket(productId, qty);
     else if (op === 'update') await provider.updateBasketItem(productId, qty);
     else await provider.removeFromBasket(productId);
@@ -515,6 +536,7 @@ async function handleApi(req, res) {
       return sendJson(res, 200, cachedBasket({ login: LABELS[state] }));
     }
     try {
+      await confirmLogin();
       const basket = await provider.getBasket();
       for (const i of basket.items) if (i.name && i.name !== i.product_uid) names.set(i.product_uid, i.name);
       saved.basket = { ...basket, at: new Date().toISOString() };
@@ -556,6 +578,11 @@ async function handleUi(req, res) {
     return res.end(PAGE);
   }
   if (req.method === 'GET' && p === '/api/status') return sendJson(res, 200, status());
+  if (req.method === 'GET' && p === '/api/screenshot') {
+    if (!fs.existsSync(SCREENSHOT_FILE)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+    return res.end(fs.readFileSync(SCREENSHOT_FILE));
+  }
   if (req.method === 'POST' && p === '/api/login') {
     saved.autoBlockedUntil = 0;
     persist();
@@ -632,6 +659,7 @@ if (session?.cookies?.length) {
     saved.sessionSeenAt = session.savedAt;
     saved.lastLoginAt = session.savedAt;
     saved.autoBlockedUntil = 0;
+    saved.lastOkAt = 0;
     persist();
   }
   const range = expiryRange(session.cookies);
