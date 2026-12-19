@@ -46,7 +46,7 @@ That's all. The add-on listens for new emails while a login is waiting and picks
 - Ocado emails a code. The add-on takes the first one it gets from: the email (if IMAP is set up), a reply to the phone notification, or the **Ocado** page in the sidebar.
 - It saves the new session and sends any basket changes that were waiting.
 
-**It stops and asks you** if Ocado shows a captcha or bot check, if the password is wrong, if no code arrives within 10 minutes, or if Ocado's login page has changed. You get a "Ocado needs you to log in" notification, and automatic logins pause for 24 hours. The add-on never solves captchas or disguises itself.
+**It stops and asks you** if Ocado shows a captcha or bot check, if the password is wrong, if no code arrives within 25 minutes, or if Ocado's login page has changed. You get a "Ocado needs you to log in" notification, and automatic logins pause for 24 hours. The add-on never solves captchas or disguises itself.
 
 The sidebar page then shows the reason and a picture of the page Ocado showed. Ocado's login page always carries Google's invisible reCAPTCHA; that on its own doesn't stop the add-on, only a puzzle you'd have to solve does.
 

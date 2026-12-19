@@ -41,6 +41,8 @@ const SENSOR = 'sensor.ocado_basket_login';
 // confirmed for this long.
 const CONFIRM_EVERY = 6 * 3600 * 1000;
 const DAY = 24 * 3600 * 1000;
+// Ocado's code is valid for 30 minutes; stop waiting a little before that.
+const CODE_WAIT_MS = 25 * 60 * 1000;
 
 const log = (...a) => console.log('[ocado_basket]', ...a);
 
@@ -289,11 +291,12 @@ function startLogin(trigger) {
         email: EMAIL,
         password: PASSWORD,
         screenshotPath: SCREENSHOT_FILE,
+        codeTimeoutMs: CODE_WAIT_MS,
         onStep: (s) => { if (progress) progress.step = s; },
         waitForCode,
         onWaitingForCode: () => {
           progress.step = 'waiting_code';
-          progress.codeDeadline = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+          progress.codeDeadline = new Date(Date.now() + CODE_WAIT_MS).toISOString();
           setLoginState('waiting_for_code', 'Ocado emailed a login code');
           ha.notify(NOTIFY, {
             title: 'Ocado login code needed',
@@ -332,7 +335,7 @@ function startLogin(trigger) {
       const why = {
         bot_check: 'Ocado showed a bot check, so the add-on stopped. Please log in yourself.',
         bad_password: 'Ocado did not accept the email or password on the Configuration tab.',
-        no_code: 'No login code arrived within 10 minutes.',
+        no_code: 'No login code arrived within 25 minutes.',
         page_changed: "Ocado's login page has changed and the add-on couldn't follow it.",
         failed: 'The automatic login did not work.',
       }[kind];
