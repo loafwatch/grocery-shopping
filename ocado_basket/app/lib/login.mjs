@@ -97,7 +97,7 @@ async function errorText(page) {
  *   waitForCode(deadlineMs): Promise<string|null>   resolves with a code, or null at the deadline
  *   onWaitingForCode(): void                        called when Ocado asks for the code
  *   onCodeRejected(): void                          called when a code didn't work
- *   codeTimeoutMs (default 10 min), log
+ *   codeTimeoutMs (default 25 min; Ocado codes last 30), log
  * }
  * Returns the session cookies.
  */
@@ -105,7 +105,7 @@ export async function loginToOcado(opts) {
   const { email, password, waitForCode, onWaitingForCode = () => {}, onCodeRejected = () => {} } = opts;
   const log = opts.log || ((...a) => console.log('[ocado_basket]', ...a));
   const step = opts.onStep || (() => {});
-  const codeTimeoutMs = opts.codeTimeoutMs ?? 10 * 60 * 1000;
+  const codeTimeoutMs = opts.codeTimeoutMs ?? 25 * 60 * 1000;
 
   const browser = await chromium.launch({ headless: true });
   let page = null;
@@ -168,7 +168,7 @@ export async function loginToOcado(opts) {
       let done = false;
       for (let attempt = 1; attempt <= 3 && !done; attempt++) {
         const code = await waitForCode(deadline);
-        if (!code) throw new LoginError('no_code', 'No login code arrived within 10 minutes.');
+        if (!code) throw new LoginError('no_code', `No login code arrived within ${Math.round(codeTimeoutMs / 60000)} minutes.`);
         step('checking_code');
         await shown(page, OTP).fill(code);
         await sleep(400);

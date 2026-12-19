@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Wait up to 25 minutes for the login code (Ocado's codes last 30), up from 10.
+
 ## 0.2.3
 
 - If Home Assistant cut off the code email (its IMAP integration passes on 2,048 characters by default), the sidebar page now says so and how to fix it. Docs now include raising "Max message size".
