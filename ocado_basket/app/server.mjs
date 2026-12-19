@@ -670,6 +670,28 @@ function scheduleChecks() {
   }, 3600 * 1000);
 }
 
+/** A shape-only preview for the log: letters kept, digits masked, so no code is written down. */
+function preview(text) {
+  return String(text || '').replace(/\s+/g, ' ').slice(0, 400).replace(/\d/g, '#');
+}
+
+async function handleOcadoEmail(d) {
+  let code = extractCode(d);
+  if (code) return submitCode(code, 'email');
+  const len = String(d.text || '').length;
+  log(`Ocado email: no code in the event text (${len} characters). Preview: ${preview(d.text)}`);
+  // The event carries a cut-down copy; fetch the whole email through Home Assistant.
+  note('An Ocado email arrived; fetching the full email to find the code');
+  const full = await ha.fetchEmail(d.entry_id, d.uid);
+  if (full) {
+    code = extractCode({ subject: full.subject ?? d.subject, text: full.text ?? '' });
+    if (code) return submitCode(code, 'email');
+    log(`Ocado email: no code in the full email either (${String(full.text || '').length} characters). Preview: ${preview(full.text)}`);
+  }
+  if (!loginActive) return;
+  note("An Ocado email arrived, but the code couldn't be read from it. Type it in instead. (The add-on log has a preview with digits hidden.)");
+}
+
 function onHaEvent(event) {
   if (event.event_type === 'imap_content') {
     if (!loginActive) return;
@@ -677,16 +699,7 @@ function onHaEvent(event) {
     const sent = Date.parse(d.date || '');
     if (Number.isFinite(sent) && sent < loginStartedAt - 2 * 60 * 1000) { note('An older email arrived; ignored'); return; }
     if (!looksLikeOcado(d)) { note('An email arrived, but not from Ocado'); return; }
-    const code = extractCode(d);
-    if (code) submitCode(code, 'email');
-    else {
-      const len = String(d.text || '').length;
-      const clipped = len > 0 && len <= 2100;
-      log(`An Ocado email arrived during login, but no single code could be read from it (${len} characters of text)`);
-      note(clipped
-        ? `An Ocado email arrived, but Home Assistant passed on only ${len} characters of it, so the code was cut off. Raise "Max message size" in the IMAP integration's options, and type this code in.`
-        : "An Ocado email arrived, but the code couldn't be read from it. Type it in instead.");
-    }
+    handleOcadoEmail(d).catch((err) => log('Reading the code email failed:', err.message));
   } else if (event.event_type === 'mobile_app_notification_action') {
     const d = event.data || {};
     if (d.action !== 'OCADO_LOGIN_CODE') return;

@@ -29,6 +29,18 @@ export async function callService(domain, service, data) {
   }
 }
 
+/** Fetch a whole email through the IMAP integration's imap.fetch action. */
+export async function fetchEmail(entryId, uid) {
+  if (!entryId || !uid) return null;
+  try {
+    const r = await api('/services/imap/fetch?return_response', { entry: entryId, uid: String(uid) });
+    return r?.service_response ?? r ?? null;
+  } catch (err) {
+    log(`Couldn't fetch the email from the IMAP integration: ${err.message}`);
+    return null;
+  }
+}
+
 export async function setState(entityId, state, attributes) {
   try {
     return await api(`/states/${entityId}`, { state, attributes });
