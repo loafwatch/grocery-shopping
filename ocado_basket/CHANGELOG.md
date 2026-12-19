@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+
+- When the code isn't in the email text that comes with Home Assistant's IMAP event, fetch the whole email with the IMAP integration's `imap.fetch` action and look there.
+- Log a preview of a code email that couldn't be read, with every digit hidden, to help fix the reader.
+
 ## 0.2.4
 
 - Wait up to 25 minutes for the login code (Ocado's codes last 30), up from 10.
