@@ -141,10 +141,28 @@ const LABELS = {
   needs_you: 'Needs you',
 };
 
+// Progress for the sidebar page: the login steps and a short activity list.
+const STEPS = [
+  ['open', "Open Ocado's login page"],
+  ['credentials', 'Enter email and password'],
+  ['waiting_code', 'Wait for the emailed code'],
+  ['checking_code', 'Check the code'],
+  ['saving', 'Save the session'],
+];
+let progress = null; // { step, started, codeDeadline }
+const activity = [];
+let listening = false;
+
+function note(text) {
+  activity.unshift({ at: new Date().toISOString(), text });
+  activity.length = Math.min(activity.length, 15);
+}
+
 function setLoginState(next, msg = '') {
   state = next;
   message = msg;
   log(`Login state: ${LABELS[next]}${msg ? ` (${msg})` : ''}`);
+  note(`${LABELS[next]}${msg ? `: ${msg}` : ''}`);
   publishSensor();
 }
 
@@ -172,6 +190,14 @@ function status() {
     auto_login_paused_until: saved.autoBlockedUntil && saved.autoBlockedUntil > Date.now()
       ? new Date(saved.autoBlockedUntil).toISOString() : null,
     checks_per_week: CHECKS_PER_WEEK,
+    listening_for_codes: listening,
+    progress: progress && {
+      steps: STEPS.map(([id, label]) => ({ id, label })),
+      step: progress.step,
+      started: progress.started,
+      code_deadline: progress.codeDeadline || null,
+    },
+    activity,
     last_failure: saved.lastFailure || null,
     failure_screenshot: fs.existsSync(SCREENSHOT_FILE),
     session: sessionInfo(),
@@ -227,6 +253,7 @@ let loginStartedAt = 0;
 function submitCode(code, source) {
   if (!loginActive) return false;
   log(`Login code received from ${source}`);
+  note(`Code received from ${source}`);
   const waiter = codeWaiters.shift();
   if (waiter) waiter(code); else codeBuffer.push(code);
   return true;
@@ -255,14 +282,18 @@ function startLogin(trigger) {
     loginActive = true;
     loginStartedAt = Date.now();
     codeBuffer = [];
+    progress = { step: 'open', started: new Date().toISOString() };
     setLoginState('logging_in', trigger === 'manual' ? 'Started by hand' : readSession() ? 'Session expired' : 'No session yet');
     try {
       const cookies = await loginToOcado({
         email: EMAIL,
         password: PASSWORD,
         screenshotPath: SCREENSHOT_FILE,
+        onStep: (s) => { if (progress) progress.step = s; },
         waitForCode,
         onWaitingForCode: () => {
+          progress.step = 'waiting_code';
+          progress.codeDeadline = new Date(Date.now() + 10 * 60 * 1000).toISOString();
           setLoginState('waiting_for_code', 'Ocado emailed a login code');
           ha.notify(NOTIFY, {
             title: 'Ocado login code needed',
@@ -272,6 +303,7 @@ function startLogin(trigger) {
           });
         },
         onCodeRejected: () => {
+          progress.step = 'waiting_code';
           setLoginState('waiting_for_code', "That code didn't work. Send the newest code.");
           ha.notify(NOTIFY, {
             title: "Ocado didn't accept that code",
@@ -318,6 +350,7 @@ function startLogin(trigger) {
       return false;
     } finally {
       loginActive = false;
+      progress = null;
       codeWaiters.forEach((w) => w(null));
       codeWaiters = [];
       loginPromise = null;
@@ -365,6 +398,7 @@ function replayQueue() {
       log(`Sending ${queue.length} queued basket change(s) to Ocado`);
       const { sent, problems } = await queue.replay(trolleyAdapter);
       log(`Sent ${sent.length}, problems ${problems.length}`);
+      note(`Sent ${sent.length} queued basket change(s)${problems.length ? `, ${problems.length} didn't go through` : ''}`);
       if (problems.length) {
         const lines = problems.map(({ item, reason }) => `- ${item.name || item.productId}: ${reason}`);
         await ha.notify(NOTIFY, {
@@ -638,11 +672,14 @@ function onHaEvent(event) {
     if (!loginActive) return;
     const d = event.data || {};
     const sent = Date.parse(d.date || '');
-    if (Number.isFinite(sent) && sent < loginStartedAt - 2 * 60 * 1000) return;
-    if (!looksLikeOcado(d)) return;
+    if (Number.isFinite(sent) && sent < loginStartedAt - 2 * 60 * 1000) { note('An older email arrived; ignored'); return; }
+    if (!looksLikeOcado(d)) { note('An email arrived, but not from Ocado'); return; }
     const code = extractCode(d);
     if (code) submitCode(code, 'email');
-    else log('An Ocado email arrived during login, but no single code could be read from it');
+    else {
+      log('An Ocado email arrived during login, but no single code could be read from it');
+      note("An Ocado email arrived, but the code couldn't be read from it. Type it in instead.");
+    }
   } else if (event.event_type === 'mobile_app_notification_action') {
     const d = event.data || {};
     if (d.action !== 'OCADO_LOGIN_CODE') return;
@@ -673,7 +710,7 @@ if (session?.cookies?.length) {
 
 serve(API_PORT, handleApi);
 serve(UI_PORT, handleUi);
-ha.subscribeEvents(['imap_content', 'mobile_app_notification_action'], onHaEvent);
+ha.subscribeEvents(['imap_content', 'mobile_app_notification_action'], onHaEvent, (ok) => { listening = ok; });
 scheduleChecks();
 setInterval(publishSensor, 10 * 60 * 1000);
 publishSensor();

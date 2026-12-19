@@ -62,9 +62,10 @@ export async function clearNotification(notifyService, tag = 'ocado_basket') {
 }
 
 /** Subscribe to HA events over the websocket, reconnecting if it drops. */
-export function subscribeEvents(eventTypes, onEvent) {
+export function subscribeEvents(eventTypes, onEvent, onConnected = () => {}) {
   if (!TOKEN || typeof WebSocket === 'undefined') {
     log('Home Assistant events unavailable; codes can still be typed on the add-on page.');
+    onConnected(false);
     return;
   }
   let delay = 5000;
@@ -78,12 +79,15 @@ export function subscribeEvents(eventTypes, onEvent) {
       else if (data.type === 'auth_ok') {
         delay = 5000;
         for (const event_type of eventTypes) ws.send(JSON.stringify({ id: ++id, type: 'subscribe_events', event_type }));
+        log('Listening to Home Assistant for login code emails and phone replies');
+        onConnected(true);
       } else if (data.type === 'auth_invalid') log('Home Assistant refused the add-on token.');
       else if (data.type === 'event' && data.event) {
         try { onEvent(data.event); } catch (err) { log('Event handler failed:', err.message); }
       }
     });
     ws.addEventListener('close', () => {
+      onConnected(false);
       setTimeout(connect, delay);
       delay = Math.min(delay * 2, 300000);
     });
