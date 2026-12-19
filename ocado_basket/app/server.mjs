@@ -677,8 +677,12 @@ function onHaEvent(event) {
     const code = extractCode(d);
     if (code) submitCode(code, 'email');
     else {
-      log('An Ocado email arrived during login, but no single code could be read from it');
-      note("An Ocado email arrived, but the code couldn't be read from it. Type it in instead.");
+      const len = String(d.text || '').length;
+      const clipped = len > 0 && len <= 2100;
+      log(`An Ocado email arrived during login, but no single code could be read from it (${len} characters of text)`);
+      note(clipped
+        ? `An Ocado email arrived, but Home Assistant passed on only ${len} characters of it, so the code was cut off. Raise "Max message size" in the IMAP integration's options, and type this code in.`
+        : "An Ocado email arrived, but the code couldn't be read from it. Type it in instead.");
     }
   } else if (event.event_type === 'mobile_app_notification_action') {
     const d = event.data || {};
