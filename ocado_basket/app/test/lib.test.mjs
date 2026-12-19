@@ -146,3 +146,25 @@ test('project shows the basket as it will be after the queue', () => {
 test('extractCode reads spaced digits', () => {
   assert.equal(extractCode({ text: '<p>Your code</p><td>4</td><td>8</td><td>2</td><td>9</td><td>1</td><td>3</td>' }), '482913');
 });
+
+// Wording of Ocado's code email (Dec 2026), anonymised.
+const OCADO_CODE_EMAIL = `Ocado
+Hello Sam,
+
+Here’s your one-time code to log in to your Ocado account.
+
+123456
+This code is valid for 30 minutes.
+
+Why we’ve sent it
+
+This code allows you to securely confirm your identity but won’t replace your Ocado password.
+
+Ocado Customer Service team.
+@2025 Ocado Retail Limited. Registered in England – company number: 03875000.`;
+
+test('extractCode reads Ocado code email, plain and as forwarded HTML', () => {
+  assert.equal(extractCode({ subject: 'Your one-time Ocado code', text: OCADO_CODE_EMAIL }), '123456');
+  const html = `<html><head><style>${'p{margin:0;color:#333333}'.repeat(80)}</style></head><body><p>From: Ocado<br>Sent: 19 December 2026 22:00</p><p>${OCADO_CODE_EMAIL.replace(/\n/g, '<br>')}</p></body></html>`;
+  assert.equal(extractCode({ subject: 'FW: Your one-time Ocado code', text: html }), '123456');
+});

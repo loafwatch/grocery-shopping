@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- If Home Assistant cut off the code email (its IMAP integration passes on 2,048 characters by default), the sidebar page now says so and how to fix it. Docs now include raising "Max message size".
+- Test for the wording of Ocado's code email.
+
 ## 0.2.2
 
 - The sidebar page shows the login steps as they happen, a countdown for entering the code, whether it's watching your email for the code, and a "What's happened" list (including emails that arrived and why they were skipped).

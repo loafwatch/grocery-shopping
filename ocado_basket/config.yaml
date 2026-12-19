@@ -1,5 +1,5 @@
 name: Ocado Basket
-version: "0.2.2"
+version: "0.2.3"
 slug: ocado_basket
 description: Search Ocado and fill your Ocado basket from Home Assistant (wraps open-supermarkets). Logs itself back in. No slot booking or checkout.
 url: https://github.com/loafwatch/grocery-shopping

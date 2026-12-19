@@ -35,6 +35,7 @@ Ocado emails a 6-digit code at every login. Home Assistant can read it from a ma
 1. Use a Gmail account for this, with Ocado's emails forwarded to it. Outlook, Hotmail and Live mailboxes can't be read this way any more, because Microsoft turned off password logins for email apps.
 2. In that Gmail account, turn on **2-Step Verification**, then create an **app password** (Google Account > Security > App passwords).
 3. In Home Assistant go to **Settings > Devices & services > Add integration > IMAP**. Server `imap.gmail.com`, port `993`, the Gmail address as the username, and the app password as the password.
+4. Open the new IMAP integration's **Configure** and set **Max message size** to `30000`. By default Home Assistant passes on only the first 2,048 characters of each email, which can cut the code off a forwarded email.
 
 That's all. The add-on listens for new emails while a login is waiting and picks the code out of any Ocado email. Without this, you'll get a phone notification with a reply box to type the code into.
 
