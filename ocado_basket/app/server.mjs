@@ -44,7 +44,7 @@ const DAY = 24 * 3600 * 1000;
 // Ocado's code is valid for 30 minutes; stop waiting a little before that.
 const CODE_WAIT_MS = 25 * 60 * 1000;
 
-const log = (...a) => console.log('[ocado_basket]', ...a);
+import { log, stamp } from './lib/log.mjs';
 
 // ------------------------------------------------------------- options --
 
@@ -326,7 +326,7 @@ function startLogin(trigger) {
       persist();
       setLoginState('logged_in', 'Logged in automatically');
       const range = expiryRange(cookies);
-      if (range) log(`New session cookies expire between ${range.earliest.toISOString()} and ${range.latest.toISOString()}`);
+      if (range) log(`New session cookies expire between ${stamp(range.earliest)} and ${stamp(range.latest)}`);
       await ha.clearNotification(NOTIFY, 'ocado_login');
       replayQueue().catch((err) => log('Replay failed:', err.message));
       return true;
@@ -727,7 +727,7 @@ if (session?.cookies?.length) {
     persist();
   }
   const range = expiryRange(session.cookies);
-  if (range) log(`Saved session cookies expire between ${range.earliest.toISOString()} and ${range.latest.toISOString()}`);
+  if (range) log(`Saved session cookies expire between ${stamp(range.earliest)} and ${stamp(range.latest)}`);
   setLoginState('logged_in', 'Using the saved session');
   if (queue.length) replayQueue();
 } else {

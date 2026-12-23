@@ -5,7 +5,7 @@ const TOKEN = process.env.SUPERVISOR_TOKEN;
 const API = 'http://supervisor/core/api';
 const WS = 'ws://supervisor/core/websocket';
 
-const log = (...a) => console.log('[ocado_basket]', ...a);
+import { log } from './log.mjs';
 
 export const haAvailable = () => Boolean(TOKEN);
 
