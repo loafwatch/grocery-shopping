@@ -8,7 +8,7 @@ COOKIES_FILE=$(opt cookies_file)
 COOKIES_FILE=${COOKIES_FILE:-ocado-cookies.json}
 
 if [ -z "$API_TOKEN" ]; then
-  echo "[ocado_basket] api_token is empty. Set one in the add-on configuration and restart." >&2
+  echo "$(date "+%Y-%m-%d %H:%M:%S") [ocado_basket] api_token is empty. Set one in the add-on configuration and restart." >&2
   exit 1
 fi
 
@@ -18,7 +18,7 @@ export HOME=/data
 # Manual fallback: if a fresh cookie export has been dropped in the add-on config folder,
 # import it, then delete the export so the cookies don't sit in a folder Samba can see.
 if [ -f "/config/$COOKIES_FILE" ]; then
-  echo "[ocado_basket] Importing Ocado session from /config/$COOKIES_FILE"
+  echo "$(date "+%Y-%m-%d %H:%M:%S") [ocado_basket] Importing Ocado session from /config/$COOKIES_FILE"
   node /app/dist/cli.js --provider ocado import-session --file "/config/$COOKIES_FILE"
   rm -f "/config/$COOKIES_FILE"
 fi

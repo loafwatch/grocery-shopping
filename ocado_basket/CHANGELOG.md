@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7
+
+- Every line in the add-on's Log tab starts with the local date and time. Cookie expiry times in the log are local too.
+
 ## 0.2.6
 
 - Every button on the sidebar page now says what it's doing straight away and shows the result: "Still logged in", "The session had expired", "Couldn't reach Ocado", "Code sent", and how a login ended.

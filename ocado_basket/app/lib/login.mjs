@@ -5,6 +5,7 @@
 // solving, no stealth tricks, no disguising the browser.
 
 import { chromium } from 'playwright';
+import { log as defaultLog } from './log.mjs';
 
 // Only overridden by the local test harness.
 const BASE_URL = process.env.OCADO_LOGIN_TEST_URL || 'https://www.ocado.com';
@@ -103,7 +104,7 @@ async function errorText(page) {
  */
 export async function loginToOcado(opts) {
   const { email, password, waitForCode, onWaitingForCode = () => {}, onCodeRejected = () => {} } = opts;
-  const log = opts.log || ((...a) => console.log('[ocado_basket]', ...a));
+  const log = opts.log || defaultLog;
   const step = opts.onStep || (() => {});
   const codeTimeoutMs = opts.codeTimeoutMs ?? 25 * 60 * 1000;
 
