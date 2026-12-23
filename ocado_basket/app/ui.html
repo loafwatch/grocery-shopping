@@ -22,7 +22,11 @@
   td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
   dt { color: var(--muted); }
-  #note { margin-top: 10px; color: var(--muted); }
+  #note { margin-top: 12px; padding: 10px 14px; border-radius: 8px; display: none; }
+  #note.busy, #note.info { display: block; border: 1px solid var(--line); }
+  #note.good { display: block; background: rgba(74,124,42,.18); border: 1px solid rgba(74,124,42,.6); }
+  #note.bad { display: block; background: rgba(200,60,60,.15); border: 1px solid rgba(200,60,60,.6); }
+  .hint { font-size: 14px; color: var(--muted); margin-top: 6px; }
   #steps { list-style: none; padding: 0; margin: 16px 0; }
   #steps li { padding: 4px 0; color: var(--muted); }
   #steps li.done { color: inherit; }
@@ -56,6 +60,7 @@
   <div class="small" id="countdown" style="margin-top:8px"></div>
   <div class="small" id="listening"></div>
 </div>
+<div class="hint">Check session asks Ocado once whether the saved login still works. Log in to Ocado now starts a fresh login.</div>
 <div id="note"></div>
 
 <div id="failure" style="display:none">
@@ -78,6 +83,7 @@
   const when = (s) => s ? new Date(s).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  let lastState = null;
   async function refresh() {
     const s = await fetch('api/status').then((r) => r.json()).catch(() => null);
     if (!s) return;
@@ -86,7 +92,13 @@
     const busy = s.state === 'logging_in' || s.state === 'waiting_for_code';
     $('login').disabled = busy || !s.credentials_set;
     $('codebox').style.display = s.state === 'waiting_for_code' ? 'block' : 'none';
-    if (!s.credentials_set) $('note').textContent = 'Add your Ocado email and password on the add-on Configuration tab to turn on automatic login.';
+    if (!s.credentials_set) say('info', 'Add your Ocado email and password on the add-on Configuration tab to turn on automatic login.');
+    // Tell the person how a login they were watching ended.
+    if (lastState && lastState !== s.state && (lastState === 'logging_in' || lastState === 'waiting_for_code')) {
+      if (s.state === 'logged_in') say('good', `Logged in at ${now()}.`);
+      else if (s.state === 'needs_you') say('bad', s.message || 'The login stopped.');
+    }
+    lastState = s.state;
     const pr = s.progress;
     $('steps').style.display = pr ? 'block' : 'none';
     if (pr) {
@@ -130,15 +142,54 @@
     $('details').innerHTML = d.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   }
 
-  $('login').onclick = async () => { $('note').textContent = ''; await fetch('api/login', { method: 'POST' }); refresh(); };
-  $('check').onclick = async () => { $('check').disabled = true; await fetch('api/check', { method: 'POST' }); $('check').disabled = false; refresh(); };
-  $('sendcode').onclick = async () => {
-    const r = await fetch('api/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('code').value }) });
-    const j = await r.json().catch(() => ({}));
-    $('note').textContent = r.ok ? (j.ok ? 'Code sent.' : 'No login is waiting for a code.') : (j.error || 'That code was not accepted.');
-    $('code').value = '';
+  // Feedback for each button: a "working" line straight away, then the result.
+  const now = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  function say(kind, text) {
+    const n = $('note');
+    n.className = kind;
+    n.innerHTML = (kind === 'busy' ? '<span class="spin">◐</span> ' : '') + esc(text);
+  }
+  async function post(path, body) {
+    try {
+      const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      return { ok: r.ok, data: await r.json().catch(() => ({})) };
+    } catch { return { ok: false, data: { error: "Couldn't reach the add-on. Is it running?" } }; }
+  }
+
+  $('login').onclick = async () => {
+    $('login').disabled = true;
+    say('busy', 'Starting a login…');
+    const r = await post('api/login');
+    if (r.ok) say('info', `Login started at ${now()}. Follow the steps above.`);
+    else say('bad', r.data.error || "The login didn't start.");
     refresh();
   };
+  $('check').onclick = async () => {
+    $('check').disabled = true;
+    say('busy', 'Asking Ocado whether the login still works…');
+    const r = await post('api/check');
+    $('check').disabled = false;
+    const res = r.data.check_result;
+    if (res === 'ok') say('good', `Still logged in (checked at ${now()}).`);
+    else if (res === 'expired') say('bad', `The session had expired at ${now()}. ${r.data.state === 'logging_in' ? 'Logging in again now.' : r.data.message || ''}`);
+    else if (res === 'busy') say('info', 'A login is already running, so there was nothing to check.');
+    else if (res === 'unreachable') say('bad', "Couldn't reach Ocado just now. The saved login was left as it is. Try again in a minute.");
+    else say('bad', r.data.error || 'The check failed.');
+    refresh();
+  };
+  $('sendcode').onclick = async () => {
+    const code = $('code').value;
+    $('sendcode').disabled = true;
+    say('busy', 'Sending the code to Ocado…');
+    const r = await post('api/code', { code });
+    $('sendcode').disabled = false;
+    $('code').value = '';
+    if (!r.ok) say('bad', r.data.error || 'That code was not accepted.');
+    else if (!r.data.ok) say('bad', 'No login is waiting for a code right now.');
+    else say('info', `Code sent at ${now()}. Checking it with Ocado, which takes a few seconds.`);
+    refresh();
+  };
+  $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('sendcode').onclick(); });
   refresh();
   setInterval(refresh, 2000);
 </script>
