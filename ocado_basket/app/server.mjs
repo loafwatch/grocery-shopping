@@ -633,10 +633,17 @@ async function handleUi(req, res) {
     return sendJson(res, 200, { ok: submitCode(code, 'add-on page') });
   }
   if (req.method === 'POST' && p === '/api/check') {
+    if (state === 'logging_in' || state === 'waiting_for_code') {
+      return sendJson(res, 200, { ...status(), check_result: 'busy' });
+    }
     const ok = await checkSession().catch(() => null);
-    if (ok === false) markSessionLost('Session expired');
-    else if (ok === true && state !== 'logged_in') setLoginState('logged_in', 'Session checked');
-    return sendJson(res, 200, status());
+    if (ok === false) { note('Checked the session: it had expired'); markSessionLost('Session expired'); }
+    else if (ok === true) {
+      note('Checked the session: still logged in');
+      if (state !== 'logged_in') setLoginState('logged_in', 'Session checked');
+    } else note("Checked the session: couldn't reach Ocado");
+    const result = ok === true ? 'ok' : ok === false ? 'expired' : 'unreachable';
+    return sendJson(res, 200, { ...status(), check_result: result });
   }
   res.writeHead(404); res.end();
 }

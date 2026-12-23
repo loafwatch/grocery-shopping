@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.6
+
+- Every button on the sidebar page now says what it's doing straight away and shows the result: "Still logged in", "The session had expired", "Couldn't reach Ocado", "Code sent", and how a login ended.
+- A short line explains what Check session and Log in to Ocado now do.
+- Press Enter in the code box to send it.
+
 ## 0.2.5
 
 - When the code isn't in the email text that comes with Home Assistant's IMAP event, fetch the whole email with the IMAP integration's `imap.fetch` action and look there.
